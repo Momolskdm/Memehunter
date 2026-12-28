@@ -31,15 +31,15 @@ if not st.session_state.get("ok"):
 if not os.getenv("REVX_PRIVATE_KEY"):
     from cryptography.hazmat.primitives import serialization as S
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-    if "keys" not in st.session_state:
+    if "paar" not in st.session_state:
         k = Ed25519PrivateKey.generate()
-        st.session_state.keys = (
+        st.session_state.paar = (
             k.public_key().public_bytes(S.Encoding.PEM, S.PublicFormat.SubjectPublicKeyInfo).decode(),
             k.private_bytes(S.Encoding.PEM, S.PrivateFormat.PKCS8, S.NoEncryption()).decode())
     st.write("Öffentlicher Schlüssel (für Revolut X):")
-    st.code(st.session_state.keys[0])
+    st.code(st.session_state.paar[0])
     st.write("Privater Schlüssel (nur in die Secrets kopieren, niemandem zeigen):")
-    st.code(st.session_state.keys[1])
+    st.code(st.session_state.paar[1])
     st.stop()
 
 
