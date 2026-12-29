@@ -254,3 +254,66 @@ def _run_auto(self, cfg):
 
 
 Bot.run = _run_auto
+
+
+# Lernen
+_base_run, _base_buy, _base_sell = _old_run, Bot.buy, Bot.sell
+
+
+def _buy_learn(self, cfg, s, sym, price):
+    if time.time() < s.get("block", {}).get(sym, 0):
+        return
+    _base_buy(self, cfg, s, sym, price)
+
+
+def _sell_learn(self, cfg, s, sym, price, why):
+    before = s["pnl"]
+    _base_sell(self, cfg, s, sym, price, why)
+    if s["pnl"] < before:
+        strikes = s.setdefault("strikes", {})
+        strikes[sym] = strikes.get(sym, 0) + 1
+        s.setdefault("block", {})[sym] = time.time() + 86400 * strikes[sym]
+        self.say(f"Gelernt: {sym} brachte Verlust, {strikes[sym]} Tag(e) Pause")
+
+
+def _learn(self, cfg):
+    try:
+        data = [candles(sym, 500) for sym in list(cfg["symbols"])[:4]]
+        if not data:
+            return
+        size = min(cfg["per_trade"] / cfg["budget"], 1)
+
+        def score(p, old):
+            total = trades = 0
+            for df in data:
+                sig = signals(df, p)
+                part = sig.iloc[:350] if old else sig.iloc[349:]
+                r = backtest(part, 1000, cfg["fee"], 0.005, size, cfg["stop"], 3)
+                total += r["Score"]
+                trades += r["Trades"]
+            return total if trades >= 5 else -1e9
+
+        grid = [{"fast": f, "slow": sl, "rsi": r, "vol": v}
+                for f in (5, 8, 12) for sl in (20, 30, 40)
+                for r in (7, 14) for v in (1.0, 1.3, 1.8)]
+        best = max(grid, key=lambda p: score(p, True))
+        if score(best, False) > score(cfg["params"], False):
+            cfg["params"] = best
+            self.say(f"Gelernt: neue Einstellung {best}")
+        else:
+            self.say("Geprüft: alte Einstellung bleibt")
+    except Exception as e:
+        self.say(f"Lernen fehlgeschlagen: {e}")
+
+
+def _run_learn(self, cfg):
+    def loop():
+        _learn(self, cfg)
+        while not self.stop_flag.wait(6 * 3600):
+            _learn(self, cfg)
+
+    threading.Thread(target=loop, daemon=True).start()
+    _base_run(self, cfg)
+
+
+Bot.buy, Bot.sell, _old_run = _buy_learn, _sell_learn, _run_learn
