@@ -211,3 +211,46 @@ class Bot:
                 time.sleep(1)
             self.stop_flag.wait(60)
         self.say("Bot gestoppt")
+# Automatische Coin-Suche
+BIG = {"BTC", "ETH", "SOL", "XRP", "ADA", "BNB", "LTC", "LINK", "DOT", "AVAX",
+       "USDC", "USDT", "DAI", "EURC", "EURR"}
+
+
+def auto_coins(n=8):
+    found = []
+    for sym, t in tickers().items():
+        try:
+            coin, currency = sym.split("-")
+            bid, ask, last = float(t["bid"]), float(t["ask"]), float(t["last_price"])
+            change = float(t["price_change_24h"])
+            up = change / (last - change)
+            liquid = float(t["quote_volume_24h"] or 0) >= 10000 and (ask - bid) / ask <= 0.015
+            if currency == "EUR" and coin not in BIG and liquid and up > 0:
+                found.append((up, sym))
+        except Exception:
+            continue
+    return [sym for up, sym in sorted(found, reverse=True)[:n]]
+
+
+_old_run = Bot.run
+
+
+def _run_auto(self, cfg):
+    def pick():
+        try:
+            cfg["symbols"][:] = auto_coins()
+            self.say("Auswahl: " + (", ".join(cfg["symbols"]) or "nichts Passendes"))
+        except Exception as e:
+            self.say(f"Suche fehlgeschlagen: {e}")
+
+    def repeat():
+        while not self.stop_flag.wait(3600):
+            pick()
+
+    cfg["symbols"] = []
+    pick()
+    threading.Thread(target=repeat, daemon=True).start()
+    _old_run(self, cfg)
+
+
+Bot.run = _run_auto
