@@ -244,7 +244,7 @@ def _run_auto(self, cfg):
             self.say(f"Suche fehlgeschlagen: {e}")
 
     def repeat():
-        while not self.stop_flag.wait(3600):
+        while not self.stop_flag.wait(1200):
             pick()
 
     cfg["symbols"] = []
@@ -309,7 +309,7 @@ def _learn(self, cfg):
 def _run_learn(self, cfg):
     def loop():
         _learn(self, cfg)
-        while not self.stop_flag.wait(6 * 3600):
+        while not self.stop_flag.wait(1200):
             _learn(self, cfg)
 
     threading.Thread(target=loop, daemon=True).start()
@@ -317,3 +317,4 @@ def _run_learn(self, cfg):
 
 
 Bot.buy, Bot.sell, _old_run = _buy_learn, _sell_learn, _run_learn
+candles.__defaults__ = (300, 15)
