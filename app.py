@@ -230,4 +230,82 @@ def kasse():
     c.metric("Wenn du jetzt verkaufst", f"{kassenstand + wert:+.2f} €")
 
 
-kasse()
+
+
+if not hasattr(B, "_zaehler"):
+    B._zaehler = (B.Bot.buy, B.Bot.sell)
+
+    def _kauf(self, cfg, s, sym, price):
+        neu = sym not in s["pos"]
+        B._zaehler[0](self, cfg, s, sym, price)
+        if neu and sym in s["pos"]:
+            s["aus"] = s.get("aus", 0) + s["pos"][sym]["cost"]
+            self.save()
+
+    def _verkauf(self, cfg, s, sym, price, why):
+        cost, vorher = s["pos"][sym]["cost"], s["pnl"]
+        B._zaehler[1](self, cfg, s, sym, price, why)
+        if sym not in s["pos"]:
+            s["zurueck"] = s.get("zurueck", 0) + cost + s["pnl"] - vorher
+            self.save()
+
+    B.Bot.buy, B.Bot.sell = _kauf, _verkauf
+
+
+@st.fragment(run_every=15)
+def drei_zahlen():
+    st.subheader("💰 Deine Kasse")
+    cfg = getattr(bot, "cfg", None)
+    s = bot.state["live" if cfg and cfg["live"] else "paper"]
+    try:
+        now = prices()
+    except Exception:
+        return st.write("Kurse gerade nicht verfügbar.")
+    wert = sum(p["qty"] * now.get(k, p["entry"]) for k, p in s["pos"].items())
+    aus, rein = s.get("aus", 0), s.get("zurueck", 0) + wert
+    a, b, c = st.columns(3)
+    a.metric("Ausgegeben (mit Gebühren)", f"{-aus:.2f} €")
+    b.metric("Durch Trades (inkl. offene Coins)", f"+{rein:.2f} €")
+    c.metric("Insgesamt", f"{rein - aus:+.2f} €")
+
+
+
+
+if not hasattr(B, "_zaehler"):
+    B._zaehler = (B.Bot.buy, B.Bot.sell)
+
+    def _kauf(self, cfg, s, sym, price):
+        neu = sym not in s["pos"]
+        B._zaehler[0](self, cfg, s, sym, price)
+        if neu and sym in s["pos"]:
+            s["aus"] = s.get("aus", 0) + s["pos"][sym]["cost"]
+            self.save()
+
+    def _verkauf(self, cfg, s, sym, price, why):
+        cost, vorher = s["pos"][sym]["cost"], s["pnl"]
+        B._zaehler[1](self, cfg, s, sym, price, why)
+        if sym not in s["pos"]:
+            s["zurueck"] = s.get("zurueck", 0) + cost + s["pnl"] - vorher
+            self.save()
+
+    B.Bot.buy, B.Bot.sell = _kauf, _verkauf
+
+
+@st.fragment(run_every=15)
+def drei_zahlen():
+    st.subheader("💰 Deine Kasse")
+    cfg = getattr(bot, "cfg", None)
+    s = bot.state["live" if cfg and cfg["live"] else "paper"]
+    try:
+        now = prices()
+    except Exception:
+        return st.write("Kurse gerade nicht verfügbar.")
+    wert = sum(p["qty"] * now.get(k, p["entry"]) for k, p in s["pos"].items())
+    aus, rein = s.get("aus", 0), s.get("zurueck", 0) + wert
+    a, b, c = st.columns(3)
+    a.metric("Ausgegeben (mit Gebühren)", f"{-aus:.2f} €")
+    b.metric("Durch Trades (inkl. offene Coins)", f"+{rein:.2f} €")
+    c.metric("Insgesamt", f"{rein - aus:+.2f} €")
+
+
+drei_zahlen()
