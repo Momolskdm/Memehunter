@@ -318,3 +318,17 @@ def _run_learn(self, cfg):
 
 Bot.buy, Bot.sell, _old_run = _buy_learn, _sell_learn, _run_learn
 candles.__defaults__ = (300, 15)
+
+
+# Mehr Coins, Signal-Verkauf nur im Plus
+auto_coins.__defaults__ = (12,)
+_prev_sell = Bot.sell
+
+
+def _sell_in_profit(self, cfg, s, sym, price, why):
+    if why == "Signal" and price < s["pos"][sym]["entry"] * 1.005:
+        return
+    _prev_sell(self, cfg, s, sym, price, why)
+
+
+Bot.sell = _sell_in_profit
