@@ -205,3 +205,29 @@ def trading_now():
 
 
 trading_now()
+
+
+@st.cache_data(ttl=15)
+def jetzt_preise():
+    return {k: float(t["bid"]) for k, t in B.tickers().items()}
+
+
+@st.fragment(run_every=15)
+def kasse():
+    st.subheader("💰 Deine Kasse")
+    cfg = getattr(bot, "cfg", None)
+    s = bot.state["live" if cfg and cfg["live"] else "paper"]
+    try:
+        preise = jetzt_preise()
+    except Exception:
+        return st.write("Kurse gerade nicht verfügbar.")
+    bezahlt = sum(p["cost"] for p in s["pos"].values())
+    wert = sum(p["qty"] * preise.get(k, p["entry"]) for k, p in s["pos"].items())
+    kassenstand = s["pnl"] - bezahlt
+    a, b, c = st.columns(3)
+    a.metric("Kasse", f"{kassenstand:+.2f} €")
+    b.metric("Coins sind gerade wert", f"{wert:.2f} €")
+    c.metric("Wenn du jetzt verkaufst", f"{kassenstand + wert:+.2f} €")
+
+
+kasse()
